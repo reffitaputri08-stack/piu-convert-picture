@@ -1,0 +1,595 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image to Word Converter</title>
+
+<!-- OCR -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<!-- WORD GENERATOR -->
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+
+<style>
+:root {
+  --blue: #6f91b5;
+  --dark: #365575;
+  --light: #edf4fa;
+  --white: #ffffff;
+  --text: #34465a;
+  --muted: #8494a5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 25px 15px;
+  font-family: Arial, sans-serif;
+  background: #f3f7fb;
+  color: var(--text);
+}
+
+.container {
+  max-width: 850px;
+  margin: auto;
+}
+
+.header {
+  text-align: center;
+  margin: 25px 0 30px;
+}
+
+.header h1 {
+  color: var(--dark);
+  margin-bottom: 10px;
+  font-size: 30px;
+}
+
+.header p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.panel {
+  background: white;
+  border-radius: 20px;
+  padding: 25px;
+  margin-bottom: 20px;
+  box-shadow: 0 5px 20px rgba(40,70,100,.06);
+}
+
+.upload {
+  border: 2px dashed #a9bfd4;
+  border-radius: 16px;
+  padding: 35px 15px;
+  text-align: center;
+  background: #f8fbfe;
+  cursor: pointer;
+}
+
+.upload:hover {
+  background: var(--light);
+}
+
+.upload .symbol {
+  font-size: 42px;
+  margin-bottom: 10px;
+}
+
+.upload strong {
+  display: block;
+  color: var(--dark);
+  margin-bottom: 8px;
+}
+
+.upload small {
+  color: var(--muted);
+}
+
+input[type=file] {
+  display: none;
+}
+
+.counter {
+  margin: 18px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.image-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(145px,1fr));
+  gap: 13px;
+}
+
+.image-card {
+  border: 1px solid #e2eaf1;
+  padding: 9px;
+  border-radius: 13px;
+  background: white;
+}
+
+.image-card img {
+  width: 100%;
+  height: 115px;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.filename {
+  font-size: 12px;
+  margin: 9px 0;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: 5px;
+}
+
+button {
+  border: none;
+  border-radius: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.actions button {
+  flex: 1;
+  padding: 7px 4px;
+  background: #edf4fa;
+  color: var(--dark);
+}
+
+.delete {
+  background: #fff0f0 !important;
+  color: #bd5555 !important;
+}
+
+.primary {
+  width: 100%;
+  background: var(--blue);
+  color: white;
+  padding: 15px;
+  font-size: 15px;
+  margin-top: 15px;
+}
+
+.primary:hover {
+  background: var(--dark);
+}
+
+.primary:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.progress-box {
+  display: none;
+  margin-top: 20px;
+}
+
+.progress-track {
+  height: 10px;
+  background: #e7edf3;
+  border-radius: 20px;
+  overflow: hidden;
+  margin: 10px 0;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--blue);
+  transition: width .3s;
+}
+
+.status {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.result {
+  display: none;
+}
+
+textarea {
+  width: 100%;
+  min-height: 220px;
+  padding: 15px;
+  border: 1px solid #dce6ef;
+  border-radius: 12px;
+  resize: vertical;
+  font-family: Arial, sans-serif;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.note {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-top: 15px;
+}
+
+@media(max-width:500px) {
+  .panel {
+    padding: 17px;
+  }
+
+  .header h1 {
+    font-size: 25px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <h1>📄 Image to Word</h1>
+    <p>
+      Ubah gambar menjadi teks yang dapat diedit
+      dalam dokumen Microsoft Word.
+    </p>
+  </div>
+
+  <div class="panel">
+
+    <h3>📸 Upload gambar</h3>
+
+    <label class="upload" for="fileInput">
+      <div class="symbol">🖼️</div>
+      <strong>Klik untuk memilih gambar</strong>
+      <small>JPG, JPEG, atau PNG · Maksimal 10 gambar</small>
+    </label>
+
+    <input
+      type="file"
+      id="fileInput"
+      accept="image/jpeg,image/png"
+      multiple
+    >
+
+    <div class="counter" id="counter">
+      0 dari 10 gambar dipilih
+    </div>
+
+    <div class="image-list" id="imageList"></div>
+
+    <p class="note">
+      Atur urutan gambar menggunakan tombol ↑ dan ↓.
+      Gambar akan diproses sesuai urutan tersebut.
+    </p>
+
+    <button class="primary" id="convertBtn" disabled>
+      ✨ Mulai Konversi ke Word
+    </button>
+
+    <div class="progress-box" id="progressBox">
+      <strong id="progressTitle">Memproses gambar...</strong>
+
+      <div class="progress-track">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+
+      <div class="status" id="status">
+        Menyiapkan OCR...
+      </div>
+    </div>
+
+  </div>
+
+  <div class="panel result" id="resultBox">
+
+    <h3>📝 Hasil pembacaan teks</h3>
+
+    <p class="note">
+      Periksa kembali teks hasil OCR sebelum mengunduh.
+      Kamu dapat mengeditnya langsung di bawah ini.
+    </p>
+
+    <textarea id="resultText"></textarea>
+
+    <button class="primary" id="downloadBtn">
+      ⬇ Download Dokumen Word (.docx)
+    </button>
+
+  </div>
+
+  <p class="note" style="text-align:center">
+    Image to Word Converter · Private browser processing
+  </p>
+
+</div>
+
+<script>
+const fileInput = document.getElementById("fileInput");
+const imageList = document.getElementById("imageList");
+const counter = document.getElementById("counter");
+const convertBtn = document.getElementById("convertBtn");
+const progressBox = document.getElementById("progressBox");
+const progressBar = document.getElementById("progressBar");
+const statusText = document.getElementById("status");
+const progressTitle = document.getElementById("progressTitle");
+const resultBox = document.getElementById("resultBox");
+const resultText = document.getElementById("resultText");
+const downloadBtn = document.getElementById("downloadBtn");
+
+let images = [];
+let hasilOCR = "";
+
+// UPLOAD GAMBAR
+fileInput.addEventListener("change", function() {
+
+  const files = Array.from(this.files);
+  let ditambahkan = 0;
+
+  files.forEach(file => {
+
+    if (images.length >= 10) return;
+
+    if (!["image/jpeg", "image/png"].includes(file.type)) {
+      return;
+    }
+
+    images.push({
+      id: crypto.randomUUID(),
+      file: file,
+      url: URL.createObjectURL(file)
+    });
+
+    ditambahkan++;
+  });
+
+  if (ditambahkan === 0 && files.length > 0) {
+    alert("Tidak ada gambar yang ditambahkan. Pastikan formatnya JPG atau PNG dan jumlahnya tidak lebih dari 10.");
+  }
+
+  if (images.length === 10 && files.length > ditambahkan) {
+    alert("Maksimal upload adalah 10 gambar.");
+  }
+
+  this.value = "";
+  renderImages();
+});
+
+// TAMPILKAN GAMBAR
+function renderImages() {
+
+  imageList.innerHTML = "";
+
+  images.forEach((item, index) => {
+
+    const card = document.createElement("div");
+    card.className = "image-card";
+
+    const img = document.createElement("img");
+    img.src = item.url;
+    img.alt = item.file.name;
+
+    const filename = document.createElement("div");
+    filename.className = "filename";
+    filename.textContent = (index + 1) + ". " + item.file.name;
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    const up = document.createElement("button");
+    up.textContent = "↑";
+    up.disabled = index === 0;
+    up.onclick = () => moveImage(index, -1);
+
+    const down = document.createElement("button");
+    down.textContent = "↓";
+    down.disabled = index === images.length - 1;
+    down.onclick = () => moveImage(index, 1);
+
+    const del = document.createElement("button");
+    del.textContent = "✕";
+    del.className = "delete";
+    del.onclick = () => removeImage(index);
+
+    actions.append(up, down, del);
+    card.append(img, filename, actions);
+    imageList.appendChild(card);
+
+  });
+
+  counter.textContent =
+    images.length + " dari 10 gambar dipilih";
+
+  convertBtn.disabled = images.length === 0;
+}
+
+// PINDAHKAN URUTAN
+function moveImage(index, direction) {
+
+  const newIndex = index + direction;
+
+  if (newIndex < 0 || newIndex >= images.length) return;
+
+  [images[index], images[newIndex]] =
+  [images[newIndex], images[index]];
+
+  renderImages();
+}
+
+// HAPUS GAMBAR
+function removeImage(index) {
+
+  URL.revokeObjectURL(images[index].url);
+  images.splice(index, 1);
+
+  renderImages();
+}
+
+// PROSES OCR
+convertBtn.addEventListener("click", async function() {
+
+  if (images.length === 0) return;
+
+  convertBtn.disabled = true;
+  fileInput.disabled = true;
+
+  resultBox.style.display = "none";
+  progressBox.style.display = "block";
+
+  progressBar.style.width = "0%";
+  hasilOCR = "";
+
+  let worker;
+
+  try {
+
+    progressTitle.textContent = "Sedang membaca gambar...";
+    statusText.textContent = "Memuat mesin OCR Bahasa Indonesia dan Inggris...";
+
+    worker = await Tesseract.createWorker("ind+eng", 1, {
+      logger: message => {
+
+        if (message.status === "recognizing text") {
+          const persen = Math.round(message.progress * 100);
+          statusText.textContent =
+            "Membaca teks: " + persen + "%";
+        }
+
+      }
+    });
+
+    for (let i = 0; i < images.length; i++) {
+
+      statusText.textContent =
+        "Memproses gambar " + (i + 1) +
+        " dari " + images.length + "...";
+
+      const hasil = await worker.recognize(images[i].file);
+
+      const teks = hasil.data.text.trim();
+
+      hasilOCR +=
+        "GAMBAR " + (i + 1) + "\n\n" +
+        (teks || "[Tidak ada teks yang terdeteksi]") +
+        "\n\n--------------------------------\n\n";
+
+      const persen = Math.round(
+        ((i + 1) / images.length) * 100
+      );
+
+      progressBar.style.width = persen + "%";
+    }
+
+    resultText.value = hasilOCR;
+    resultBox.style.display = "block";
+
+    progressTitle.textContent = "✨ Konversi berhasil!";
+    statusText.textContent =
+      "Semua gambar berhasil diproses. Silakan periksa hasil OCR.";
+
+  } catch (error) {
+
+    console.error(error);
+
+    progressTitle.textContent = "Konversi gagal";
+    statusText.textContent =
+      "Terjadi kesalahan. Periksa koneksi internet dan coba lagi.";
+
+    alert("OCR gagal diproses. Silakan coba kembali.");
+
+  } finally {
+
+    if (worker) {
+      await worker.terminate();
+    }
+
+    convertBtn.disabled = images.length === 0;
+    fileInput.disabled = false;
+
+  }
+
+});
+
+// DOWNLOAD WORD
+downloadBtn.addEventListener("click", async function() {
+
+  const teks = resultText.value.trim();
+
+  if (!teks) {
+    alert("Belum ada teks untuk diunduh.");
+    return;
+  }
+
+  try {
+
+    const {
+      Document,
+      Packer,
+      Paragraph,
+      TextRun
+    } = window.docx;
+
+    const paragraphs = teks.split("\n").map(line => {
+
+      return new Paragraph({
+        children: [
+          new TextRun({
+            text: line,
+            size: 24
+          })
+        ],
+        spacing: {
+          after: 120
+        }
+      });
+
+    });
+
+    const doc = new Document({
+      sections: [{
+        properties: {},
+        children: paragraphs
+      }]
+    });
+
+    const blob = await Packer.toBlob(doc);
+
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+
+    link.href = url;
+    link.download = "Hasil_Konversi_Gambar.docx";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    URL.revokeObjectURL(url);
+
+  } catch (error) {
+
+    console.error(error);
+    alert("Dokumen Word gagal dibuat. Silakan coba kembali.");
+
+  }
+
+});
+
+// TUTUP URL GAMBAR SAAT HALAMAN DITUTUP
+window.addEventListener("beforeunload", () => {
+  images.forEach(item => URL.revokeObjectURL(item.url));
+});
+
+renderImages();
+</script>
+
+</body>
+</html>
